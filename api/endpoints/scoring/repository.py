@@ -1,5 +1,6 @@
 """Scoring SQL on caller-supplied connections; finalizer applies season bonuses."""
 from sqlalchemy import bindparam, text
+from rules.footballPostseason import FOOTBALL_POSTSEASON_SQL
 from utils.authorization import league_read_scope
 
 
@@ -17,7 +18,7 @@ class ScoringRepository:
             w."endDate",
             wts."memberId",
             lm."teamName",
-            wts."pointsAwarded",
+            CAST(wts."pointsAwarded" AS double precision) AS "pointsAwarded",
             wts."pointDifferential",
             wts.rank
             FROM "WeeklyTeamScore" wts
@@ -41,8 +42,38 @@ class ScoringRepository:
         return conn.execute(sql, {'leagueId': league_id}).fetchone()
 
     def week_metadata(self, conn, league_id, week_number):
-        sql = text("""
+        statement = """
+            WITH scoring_week AS (
+                SELECT w.id, w."leagueId", w."weekNumber", w."endDate",
+                    COALESCE(w."startDate", w."endDate" + interval '1 microsecond' - interval '7 days') AS "startDate"
+                FROM "Week" w
+                WHERE w."leagueId"=:leagueId AND w."weekNumber"=:weekNumber
+            )
             SELECT w.id, w."weekNumber", w."startDate", w."endDate",
+                ((EXISTS (
+                    SELECT 1 FROM "League" l
+                    JOIN "SportSeason" ss ON ss."sportId"=l.sport AND ss."seasonYear"=l."seasonYear"
+                    JOIN "SeasonPhase" sp ON sp."sportSeasonId"=ss.id
+                    WHERE l.id=w."leagueId"
+                      AND (CAST(sp.rules->>'positiveOnly' AS boolean)=true OR sp.type IN ('PrimaryPlayoffs','SegmentPlayoffs'))
+                      AND sp."startDate" <= w."endDate" AND sp."endDate" > w."startDate"
+                ) OR EXISTS (
+                    SELECT 1 FROM "League" l
+                    JOIN "SportSeason" ss ON ss."sportId"=l.sport AND ss."seasonYear"=l."seasonYear"
+                    JOIN "SportSeasonSubdivision" sd ON sd."sportSeasonId"=ss.id
+                    WHERE l.id=w."leagueId" AND l.sport=2
+                      AND sd."postseasonStart" <= CAST(w."endDate" AT TIME ZONE 'UTC' AS date)
+                      AND sd."postseasonEnd" >= CAST(w."startDate" AT TIME ZONE 'UTC' AS date)
+                )) AND NOT EXISTS (
+                    SELECT 1 FROM "League" l
+                    JOIN "SportSeason" ss ON ss."sportId"=l.sport AND ss."seasonYear"=l."seasonYear"
+                    JOIN "GameResult" gr ON gr."sportSeasonId"=ss.id AND gr.sport=l.sport
+                    LEFT JOIN "SeasonPhase" sp ON sp.id=gr."seasonPhaseId"
+                    WHERE l.id=w."leagueId" AND gr.date BETWEEN w."startDate" AND w."endDate"
+                      AND NOT (COALESCE(CAST(sp.rules->>'positiveOnly' AS boolean),false)
+                               OR COALESCE(sp.type IN ('PrimaryPlayoffs','SegmentPlayoffs'),false)
+                               OR __FOOTBALL_POSTSEASON__)
+                )) AS "isPostseasonWeek",
                 EXISTS (
                     SELECT 1 FROM "League" l
                     JOIN "SportSeason" ss ON ss."sportId"=l.sport AND ss."seasonYear"=l."seasonYear"
@@ -60,10 +91,11 @@ class ScoringRepository:
                  JOIN "SeasonPhase" sp ON sp."sportSeasonId"=ss.id
                  WHERE l.id=w."leagueId" AND sp.rules->>'scoringPeriod'='BASKETBALL_FINAL'
                 ) AS "finalPeriodStart"
-            FROM "Week" w
+            FROM scoring_week w
             WHERE "leagueId" = :leagueId
               AND "weekNumber" = :weekNumber
-        """)
+        """
+        sql = text(statement.replace("__FOOTBALL_POSTSEASON__", FOOTBALL_POSTSEASON_SQL))
         return conn.execute(sql, {'leagueId': league_id, 'weekNumber': week_number}).fetchone()
 
     def league_members(self, conn, league_id):

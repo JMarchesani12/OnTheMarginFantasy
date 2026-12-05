@@ -1,12 +1,13 @@
 from utils.conference_membership import conference_sql
 """Named schedule member-read SQL using the caller's connection."""
 from sqlalchemy import text
+from rules.footballPostseason import FOOTBALL_POSTSEASON_SQL
 
 
 class ScheduleReadRepository:
 
     def member_games(self, conn, params):
-        return conn.execute(text("""
+        sql = """
             WITH target_week AS (
             SELECT
                 COALESCE(
@@ -46,6 +47,9 @@ class ScheduleReadRepository:
             gr."externalGameId",
             gr.date,
             gr."timeTBD",
+            gr."isCompleted",
+            sp.type AS "phaseType",
+            __FOOTBALL_POSTSEASON__ AS "isSubdivisionPostseason",
             tw."sportId",
             gr.broadcast,
             COALESCE(sp.rules, '{}'::jsonb) AS "phaseRules",
@@ -92,7 +96,8 @@ class ScheduleReadRepository:
                 gr."awayTeamId" IN (SELECT "sportTeamId" FROM member_teams)
             )
             ORDER BY gr.date, gr."externalGameId";
-        """), params)
+        """
+        return conn.execute(text(sql.replace("__FOOTBALL_POSTSEASON__", FOOTBALL_POSTSEASON_SQL)), params)
 
     def head_to_head_games(self, conn, params):
         return conn.execute(text("""

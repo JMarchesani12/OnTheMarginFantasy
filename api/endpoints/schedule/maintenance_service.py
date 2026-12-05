@@ -114,7 +114,7 @@ class CalendarMaintenanceService:
         transactions = [{**row,'impact':impact(by_id.get(row['weekId']))} for row in history['transactions']]
         totals = {}
         for row in history['scores']:
-            totals[row['memberId']] = totals.get(row['memberId'],0)+int(row['pointsAwarded'])
+            totals[row['memberId']] = totals.get(row['memberId'],0)+float(row['pointsAwarded'])
         settings = json.loads(league['settings']) if isinstance(league['settings'],str) else league['settings'] or {}
         return {'eligible':not reasons,'reasons':reasons,'periods':periods,'ownership':ownership,'transactions':transactions,
                 'historyCounts':{'draftPicks':history['draftPicks'],'ownership':len(ownership),'transactions':len(transactions),'scores':len(history['scores'])},

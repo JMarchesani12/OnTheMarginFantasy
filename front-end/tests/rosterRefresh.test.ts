@@ -32,7 +32,7 @@ function setup(clock?:()=>number) {
    }await flush();
   }
  };
- return {requests,waiting,render,all,button,resolve,reject,flush,settleReads,text:()=>text(h.tree),dispose:()=>h.dispose(),
+ return {replayChildFirst:()=>h.replayEffectsChildFirst(),requests,waiting,render,all,button,resolve,reject,flush,settleReads,text:()=>text(h.tree),dispose:()=>h.dispose(),
   async ready(){render();await settleReads();},
   click(label:string){const b=button(label);assert.ok(b,label);assert.equal(b.props.disabled===true,false,label);const p=b.props.onClick();render();return p;},
   switchContext(){key='B:20';league=leagueFixture(20,22);render();},
@@ -47,7 +47,7 @@ const pending=[{id:7,type:'TRADE',status:'PENDING_APPLY',createdAt:'2026-11-01',
 test('add/drop refreshes pending and all roster resources without optimistic projected ownership',async()=>{
  const h=setup();await h.ready();h.click('Available');const before=h.requests.length;const p=h.click('Submit Add / Drop Request');h.resolve(h.waiting('addDrop')[0],{status:'PENDING_APPLY',memberRosterTeamIds:[3]});await h.flush();
  const reads=h.requests.slice(before).filter(r=>r.kind!=='addDrop');assert.deepEqual(reads.map(r=>r.kind).sort(),['available','pending','teams','teams']);assert.equal(h.button('Submit Add / Drop Request').props.disabled,true);
- await h.settleReads({pending});assert.match(h.text(),/PENDING_APPLY/);assert.ok(h.button('Owned'));assert.equal(h.button('Submit Add / Drop Request').props.disabled,true);h.dispose();
+ await h.settleReads({pending});assert.match(h.text(),/Awaiting application/);assert.ok(h.button('Owned'));assert.equal(h.button('Submit Add / Drop Request').props.disabled,true);h.dispose();
 });
 
 test('proposal refreshes outgoing and pending without remounting the trade tab or selected partner',async()=>{
@@ -57,7 +57,7 @@ test('proposal refreshes outgoing and pending without remounting the trade tab o
 for(const label of ['Accept','Reject','Cancel','Veto','Unveto'])test(`${label} refreshes siblings and retains authoritative ownership`,async()=>{
  const h=setup();await h.ready();h.click('Trade');await h.settleReads({open:label==='Unveto'?{...openTrades(),others:[{...trade,memberHasVetoed:true}]}:openTrades()});
  if(label==='Cancel')h.click('Outgoing');if(label==='Veto'||label==='Unveto')h.click('League');const before=h.requests.length;const p=h.click(label);const kind=label==='Cancel'?'cancel':label==='Veto'||label==='Unveto'?'veto':'respond';h.resolve(h.waiting(kind)[0],{status:'PENDING_APPLY'});await h.flush();
- assert.deepEqual(h.requests.slice(before).filter(r=>r.kind!==kind).map(r=>r.kind).sort(),['available','open','pending','teams','teams']);await h.settleReads({pending});assert.match(h.text(),/PENDING_APPLY/);assert.ok(h.button('Owned'));h.dispose();
+ assert.deepEqual(h.requests.slice(before).filter(r=>r.kind!==kind).map(r=>r.kind).sort(),['available','open','pending','teams','teams']);await h.settleReads({pending});assert.match(h.text(),/Awaiting application/);assert.ok(h.button('Owned'));h.dispose();
 });
 
 test('failed write retains selected teams and does not refresh siblings',async()=>{
@@ -66,7 +66,7 @@ test('failed write retains selected teams and does not refresh siblings',async()
 
 test('confirmed write followed by failed read remains submitted and retry only reads',async()=>{
  const h=setup();await h.ready();h.click('Available');const p=h.click('Submit Add / Drop Request');h.resolve(h.waiting('addDrop')[0],{});await h.flush();h.reject(h.waiting('teams').find(r=>r.args[0]===11));await h.flush();assert.match(h.text(),/submitted/i);assert.match(h.text(),/Could not load/);assert.doesNotMatch(h.text(),/Read unavailable/);assert.equal(h.button('Submit Add / Drop Request').props.disabled,true);
- h.click('Retry roster data');await h.flush();await h.settleReads({teams:[team(3,'Applied owned')],pending});assert.equal(h.requests.filter(r=>r.kind==='addDrop').length,1);assert.match(h.text(),/PENDING_APPLY/);assert.ok(h.button('Applied owned'));h.dispose();
+ h.click('Retry roster data');await h.flush();await h.settleReads({teams:[team(3,'Applied owned')],pending});assert.equal(h.requests.filter(r=>r.kind==='addDrop').length,1);assert.match(h.text(),/Awaiting application/);assert.ok(h.button('Applied owned'));h.dispose();
 });
 
 test('late mutation cannot refresh replacement context and pending reads are aborted on unmount',async()=>{
@@ -125,4 +125,19 @@ test('roster, free-agent and trade search share aliases and typo matching',async
  search('UNI');
  assert.equal(h.all().filter(n=>n.type==='button'&&text(n)==='Northern Iowa Panthers').length,2);
  assert.doesNotMatch(h.text(),/Northern Illinois Huskies/);h.dispose();
+});
+
+
+test('Strict Mode child-first effect replay restarts pending transactions and trade requests',async()=>{
+ const h=setup();h.render();
+ h.replayChildFirst();h.render();
+ await h.settleReads({pending});
+ assert.doesNotMatch(h.text(),/Syncing pending items/);
+ assert.match(h.text(),/Awaiting application/);
+ h.click('Trade');h.render();h.replayChildFirst();h.render();
+ await h.settleReads({pending});
+ assert.doesNotMatch(h.text(),/Loading trades|Syncing pending items/);
+ assert.ok(h.button('Accept'),'trade request controls load after replay');
+ assert.match(h.text(),/Awaiting application/);
+ h.dispose();
 });

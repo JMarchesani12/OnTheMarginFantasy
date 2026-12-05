@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
 const alwaysCurrent = () => true;
 
@@ -9,7 +9,9 @@ export function useRequestScope(parentIsCurrent: () => boolean = alwaysCurrent) 
   const lifecycle = useRef({ active: true, generation: 0 });
   const requests = useRef(new Map<string, number>());
   const controllers = useRef(new Map<string, AbortController>());
-  useEffect(() => {
+  // React replays descendant passive effects before their parents in Strict
+  // Mode. Restore every scope in the layout phase so child reads can restart.
+  useLayoutEffect(() => {
     lifecycle.current.active = true;
     return () => {
       lifecycle.current.active = false;

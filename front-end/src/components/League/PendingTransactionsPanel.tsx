@@ -18,7 +18,7 @@ const formatTypeLabel = (type: string | null | undefined) => {
   if (!type) return "Transaction";
   const normalized = type.toUpperCase();
   if (normalized === "TRADE") return "Trade";
-  if (normalized === "ADD_DROP" || normalized === "ADD_DROP_REQUEST") return "Add/Drop";
+  if (normalized === "FREE_AGENT" || normalized === "ADD_DROP" || normalized === "ADD_DROP_REQUEST") return "Add/Drop";
   return type.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 };
 
@@ -113,38 +113,40 @@ const PendingTransactionsPanel = ({
     );
   };
 
-  const renderTransaction = (txn: PendingTransaction) => (
-    <article key={txn.id} className="trade-requests__item">
-      <div className="trade-requests__meta">
-        <span>
-          Week {txn.weekNumber ?? "?"} • {new Date(txn.createdAt).toLocaleDateString()}
-        </span>
-        <span>{formatTypeLabel(txn.type)} • {txn.status}</span>
-      </div>
-      <div className="trade-requests__teams">
-        <div className="trade-requests__teams-section">
-          <p className="trade-requests__teams-label">From Member</p>
-          <p className="trade-requests__member-name">
+  const renderTransaction = (txn: PendingTransaction) => {
+    const label = formatTypeLabel(txn.type);
+    const isAddDrop = label === "Add/Drop";
+    return (
+      <article key={txn.id} className="trade-requests__item">
+        <div className="trade-requests__transaction-heading">
+          <span className={`trade-requests__type trade-requests__type--${isAddDrop ? "add-drop" : "trade"}`}>{label}</span>
+          {isAddDrop && <span className="trade-requests__member-name">
             {resolveMemberName(txn.memberFromId, txn.memberFromDisplayName)}
-          </p>
-          <p className="trade-requests__teams-label trade-requests__teams-label--secondary">
-            From Teams
-          </p>
-          {renderTeamList(txn.fromTeamIds, txn.fromTeams)}
+          </span>}
         </div>
-        <div className="trade-requests__teams-section">
-          <p className="trade-requests__teams-label">To Member</p>
-          <p className="trade-requests__member-name">
-            {resolveMemberName(txn.memberToId, txn.memberToDisplayName)}
-          </p>
-          <p className="trade-requests__teams-label trade-requests__teams-label--secondary">
-            To Teams
-          </p>
-          {renderTeamList(txn.toTeamIds, txn.toTeams)}
+        <div className="trade-requests__meta">
+          <span>Week {txn.weekNumber ?? "?"} • {new Date(txn.createdAt).toLocaleDateString()}</span>
+          <span>{txn.status === "PENDING_APPLY" ? "Awaiting application" : txn.status}</span>
         </div>
-      </div>
-    </article>
-  );
+        <div className="trade-requests__teams">
+          <div className="trade-requests__teams-section">
+            {!isAddDrop && <p className="trade-requests__member-name">
+              {resolveMemberName(txn.memberFromId, txn.memberFromDisplayName)}
+            </p>}
+            <p className="trade-requests__teams-label">{isAddDrop ? "Dropping" : "Sends"}</p>
+            {renderTeamList(txn.fromTeamIds, txn.fromTeams)}
+          </div>
+          <div className="trade-requests__teams-section">
+            {!isAddDrop && <p className="trade-requests__member-name">
+              {resolveMemberName(txn.memberToId, txn.memberToDisplayName)}
+            </p>}
+            <p className="trade-requests__teams-label">{isAddDrop ? "Adding" : "Sends"}</p>
+            {renderTeamList(txn.toTeamIds, txn.toTeams)}
+          </div>
+        </div>
+      </article>
+    );
+  };
 
   return (
     <section className="trade-requests">

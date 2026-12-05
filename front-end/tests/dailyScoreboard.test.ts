@@ -77,3 +77,24 @@ test('game search accepts aliases and typos within the selected conference',()=>
  assert.deepEqual(filterDailyGames(games,'MAC','UNI',searchIndex).map(g=>g.id),[]);
  assert.deepEqual(filterDailyGames(games,'','Northern Devils').map(g=>g.id),[]);
 });
+
+test('completed games identify the winning side; live and tied games have no winner',async()=>{
+ for(const [changes,winner] of [
+  [{},'Northern Iowa Panthers'],
+  [{awayScore:80},'Duke Blue Devils'],
+  [{isCompleted:false},null],
+  [{isCompleted:null},null],
+  [{homeScore:70},null],
+ ] as const){
+  const x=setup();x.render();
+  x.requests[0].resolve({date:'2027-02-13',timezone:'America/Chicago',games:[game(changes)]});await settle();x.render();
+  const badges=nodes(x.h.tree).filter(n=>n.props?.className==='league-browser__winner');
+  assert.equal(badges.length,winner?1:0);
+  if(winner){
+   const row=nodes(x.h.tree).find(n=>n.props?.className?.includes('league-browser__team--winner'));
+   assert.match(text(row),new RegExp(winner));
+   assert.equal(text(badges[0]),'Winner');
+  }
+  x.h.dispose();
+ }
+});

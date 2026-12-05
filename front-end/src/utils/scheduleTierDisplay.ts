@@ -1,10 +1,22 @@
-export type TierDisplayTone = "neutral" | "red" | "green" | "purple";
+import type { GameResult } from "../types/gameResult";
+
+export type TierDisplayTone = "neutral" | "red" | "green" | "purple" | "blue";
 
 export function getMatchupHoverExplanation(
   tone: TierDisplayTone,
   adjustment?: { tierGap: number | null; minimumTierGap: number; explanation?: string | null },
+  tournament?: GameResult["tournamentAdjustment"],
 ): string | null {
   if (tone === "purple") return "You own both teams. This game contributes 0 points overall.";
+  if (tone === "blue") {
+    const multiplier = tournament?.multiplier ?? 1;
+    return [
+      "Wins earn points; losses don’t subtract points.",
+      "Tier adjustments apply before playoff scoring.",
+      multiplier !== 1 ? `Positive adjusted margins count ${multiplier}×.` : null,
+      tournament ? `Scoring contribution: ${tournament.scoringMargin} points.` : null,
+    ].filter(Boolean).join(" ");
+  }
   if (tone === "neutral") return null;
   const eligible = adjustment?.tierGap != null && adjustment.tierGap >= adjustment.minimumTierGap;
   const matchup = tone === "red" ? "Lower-tier opponent." : "Higher-tier opponent.";
@@ -27,8 +39,10 @@ export function getOpponentTierDisplayTone(
   opponentTier?: number | null,
   opponentUnranked = false,
   bothOwned = false,
+  tournament?: GameResult["tournamentAdjustment"],
 ): TierDisplayTone {
   if (bothOwned) return "purple";
+  if (tournament?.positiveOnly) return "blue";
   if (opponentUnranked) return "red";
   if (adjustment?.applied) return adjustment.tone;
   // Zero-margin games have no scoring adjustment yet. The backend's gap

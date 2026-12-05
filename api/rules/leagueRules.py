@@ -102,7 +102,11 @@ def describe_rules(sport_id, settings, teams):
         {'heading': 'Weekly scoring', 'paragraphs': [
             'Your weekly differential is the sum of adjusted game margins for the teams you own that week. Owning both sides of a game contributes zero.',
             'Members are ranked by weekly differential. In a league with N participating members, weekly points run from N for first place down to 1 for last place.',
-            'Weekly ties are checked by raw head-to-head differential, then the biggest absolute adjusted single-game margin (a win or a loss). The next check runs only if every member of the tied group has the same value. If a check distinguishes any members, members still equal on that check are ordered by member ID. Fully unresolved ties also retain member-ID order; points are not split.']},
+            'Regular-season weekly ties are checked by raw head-to-head differential, then the biggest absolute adjusted single-game margin (a win or a loss). The next check runs only if every member of the tied group has the same value. If a check distinguishes any members, members still equal on that check are ordered by member ID. Fully unresolved ties also retain member-ID order; points are not split.']},
+        {'heading': 'Playoff weekly points', 'paragraphs': [
+            'In postseason-only scoring weeks, only owners with a team that played earn ranking points. With N participating owners, points run from N to 1. Owners with no teams playing receive 0; if nobody plays, everyone receives 0.',
+            'Playoff losses contribute zero game margin but still count as participation. Equal weekly totals share the average points for their tied places, without regular-season tiebreakers. With three participants, one winner and two tied at zero receive 3, 1.5, and 1.5 points.',
+            'Weeks that also include regular-season games retain regular-season ranking rules. Owning both teams contributes zero game margin but counts as participation.']},
         {'heading': 'Tier adjustments', 'paragraphs': [rule_summary(rules),
             'Lower tier numbers indicate stronger teams. Halved odd margins round away from zero: +21 becomes +11 and −21 becomes −11. Zero remains zero. Larger tier gaps do not compound the multiplier.',
             'In basketball, an opponent without a stored tier always qualifies for the lower-tier adjustment. A team without a stored tier is treated as one tier below the highest numbered stored tier for that sport. If no tiers are stored, all such teams are treated as Tier 1.']},
@@ -120,7 +124,7 @@ def describe_rules(sport_id, settings, teams):
         sections.insert(2, {'heading': 'Basketball tournaments', 'paragraphs': [
             'Conference tournament games add only positive adjusted margins to the normal weekly total. Losses contribute zero.',
             'NCAA tournament, NIT, Crown, and CBI games share one final scoring period. After tier adjustments, positive game margins are multiplied by 2 for the NCAA tournament, 1 for NIT and Crown, and 0.5 for CBI. Losses contribute zero; halved odd margins round upward.',
-            'Final-period ranking points are awarded once the entire period ends, using the normal N-to-1 ranking points. Owning both teams still contributes zero.']})
+            'Final-period ranking points are awarded once the entire period ends, using N-to-1 points among participating owners only, with tied places averaged and inactive owners receiving zero. Owning both teams still contributes zero game margin.']})
     groups = {}
     for team in teams:
         groups.setdefault(team['tier'], []).append(team)

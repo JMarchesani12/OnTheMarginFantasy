@@ -271,3 +271,8 @@
   transform: none;
   box-shadow: 0 12px 35px #00000022;
 }
+
+.trade-requests__transaction-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .65rem; }
+.trade-requests__type { border: 1px solid; border-radius: 999px; padding: .2rem .6rem; font-size: .75rem; font-weight: 750; }
+.trade-requests__type--add-drop { color: #7CC4FF; border-color: #375F86; background: #112A42; }
+.trade-requests__type--trade { color: #D0B3FF; border-color: #665087; background: #2A1D42; }

@@ -1,6 +1,12 @@
 import type { TierAdjustment } from "./leagueRules";
 export type GameResult = {
   tierAdjustment?: TierAdjustment;
+  tournamentAdjustment?: {
+    positiveOnly: boolean;
+    multiplier: number;
+    scoringMargin: number;
+  };
+  isCompleted?: boolean | null;
   homeTeamUnranked?: boolean;
   awayTeamUnranked?: boolean;
   awayScore: number;

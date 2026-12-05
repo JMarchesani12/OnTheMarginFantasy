@@ -181,7 +181,7 @@ class LeagueReadRepository:
             lm.id               AS "memberId",
             lm."teamName"       AS "teamName",
             lm."draftOrder"     AS "draftOrder",
-            COALESCE(sp."seasonPoints", lm."seasonPoints", 0) AS "seasonPoints",
+            CAST(COALESCE(sp."seasonPoints", lm."seasonPoints", 0) AS double precision) AS "seasonPoints",
 
             -- Current week info (nullable if no matching week)
             w.id                AS "currentWeekId",
@@ -254,7 +254,7 @@ class LeagueReadRepository:
               lm."userId"         AS "userId",
               lm."teamName"       AS "teamName",
               lm."draftOrder"     AS "draftOrder",
-              COALESCE(sp."seasonPoints", lm."seasonPoints", 0) AS "seasonPoints",
+              CAST(COALESCE(sp."seasonPoints", lm."seasonPoints", 0) AS double precision) AS "seasonPoints",
               u."displayName"     AS "displayName"
             FROM "LeagueMember" lm
             JOIN "User" u on u.id = lm."userId"

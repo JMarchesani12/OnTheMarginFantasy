@@ -39,6 +39,7 @@ type LeagueScheduleTabsProps = {
 
 type ScheduleCell = {
   hoverExplanation: string | null;
+  positiveOnly: boolean;
   opponentName: string;
   opponentTierDisplayTone: TierDisplayTone;
   isHome: boolean;
@@ -161,6 +162,7 @@ export const LeagueScheduleTabs = ({
       broadcast: string | null,
       time: string | null,
       tierAdjustment: Parameters<typeof getMatchupHoverExplanation>[1],
+      tournament: Parameters<typeof getMatchupHoverExplanation>[2],
     ) => {
       let row = teamMap.get(teamId);
       if (!row) {
@@ -179,7 +181,8 @@ export const LeagueScheduleTabs = ({
       }
 
       cellsByDate[dateKey].push({
-        hoverExplanation: getMatchupHoverExplanation(opponentTierDisplayTone, tierAdjustment),
+        hoverExplanation: getMatchupHoverExplanation(opponentTierDisplayTone, tierAdjustment, tournament),
+        positiveOnly: tournament?.positiveOnly === true,
         opponentName,
         opponentTierDisplayTone,
         isHome,
@@ -204,7 +207,7 @@ export const LeagueScheduleTabs = ({
           g.awayTeamName,
           getOpponentTierDisplayTone(g.tierAdjustment, g.homeTeamTier, g.awayTeamTier,
             g.sportId === 1 && !g.ownsAway && g.awayTeamUnranked === true,
-            g.ownsHome && g.ownsAway),
+            g.ownsHome && g.ownsAway, g.tournamentAdjustment),
           true,
           g.homeScore,
           g.awayScore,
@@ -212,6 +215,7 @@ export const LeagueScheduleTabs = ({
           g.broadcast,
           time,
           g.tierAdjustment,
+          g.tournamentAdjustment,
         );
       }
 
@@ -223,7 +227,7 @@ export const LeagueScheduleTabs = ({
           g.homeTeamName,
           getOpponentTierDisplayTone(g.tierAdjustment, g.awayTeamTier, g.homeTeamTier,
             g.sportId === 1 && !g.ownsHome && g.homeTeamUnranked === true,
-            g.ownsHome && g.ownsAway),
+            g.ownsHome && g.ownsAway, g.tournamentAdjustment),
           false,
           g.awayScore,
           g.homeScore,
@@ -231,6 +235,7 @@ export const LeagueScheduleTabs = ({
           g.broadcast,
           time,
           g.tierAdjustment,
+          g.tournamentAdjustment,
         );
       }
     }
@@ -617,6 +622,9 @@ export const LeagueScheduleTabs = ({
                                   <span id={tooltipId} role="tooltip" className={`league-schedule__matchup-tooltip league-schedule__matchup-tooltip--${c.opponentTierDisplayTone}`}>
                                     {c.hoverExplanation}
                                   </span>
+                                )}
+                                {c.positiveOnly && (
+                                  <div className="league-schedule__playoff-label">Wins earn points; losses don’t subtract points.</div>
                                 )}
                                 {showScore && (
                                   <>

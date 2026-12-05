@@ -73,10 +73,13 @@ class ScheduleReadService(ScheduleCalendarService):
                                        matchup_rules, double_owned=owns_home and owns_away)
             if not owns_home and not owns_away:
                 adjustment = adjust_margin(0, None, None, rules)
-            game['memberPointDiff'] = score_margin(adjustment['adjustedMargin'], game.get('phaseRules') or {})
+            phase_rules = dict(game.get('phaseRules') or {})
+            if game.get('phaseType') in ('PrimaryPlayoffs', 'SegmentPlayoffs') or game.get('isSubdivisionPostseason'):
+                phase_rules['positiveOnly'] = True
+            game['memberPointDiff'] = score_margin(adjustment['adjustedMargin'], phase_rules)
             game['tournamentAdjustment'] = {
-                'positiveOnly': (game.get('phaseRules') or {}).get('positiveOnly', False),
-                'multiplier': (game.get('phaseRules') or {}).get('marginMultiplier', 1),
+                'positiveOnly': phase_rules.get('positiveOnly', False),
+                'multiplier': phase_rules.get('marginMultiplier', 1),
                 'scoringMargin': game['memberPointDiff'],
             }
             game['tierAdjustment'] = adjustment

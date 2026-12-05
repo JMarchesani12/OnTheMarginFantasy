@@ -641,3 +641,8 @@
 
 /* Keep the conference menu above subsequent schedule sections. */
 .league-schedule > .league-schedule__toolbar { z-index: 2; }
+
+.league-schedule__cell-opponent--blue,
+.league-schedule__playoff-label { color: #7CC4FF; }
+.league-schedule__playoff-label { margin-top: .25rem; font-size: .65rem; line-height: 1.4; }
+.league-schedule__matchup-tooltip--blue { border-color: #7CC4FF; }

@@ -9,11 +9,16 @@ export function fixture() {
   let current:any,index=0,effects:any[]=[],seen=new Set<string>(),tree:any;
   const instances=new Map<string,any>(),cache=new Map<string,any>();
   const depsEqual=(a:any[],b:any[])=>a?.length===b?.length&&a.every((v,i)=>Object.is(v,b[i]));
+  function registerEffect(fn:any,deps:any[],layout=false){
+    const host=current,i=index++,old=host.slots[i];
+    if(!old||!depsEqual(old.deps,deps))effects.push(Object.assign(()=>{old?.cleanup?.();host.slots[i]={deps,cleanup:fn(),effect:fn,layout};},{layout}));
+  }
   const react:any={
     useState(initial:any){const host=current,i=index++;if(!(i in host.slots))host.slots[i]=typeof initial==='function'?initial():initial;return [host.slots[i],(v:any)=>{host.slots[i]=typeof v==='function'?v(host.slots[i]):v;}];},
     useRef(initial:any){const i=index++;return current.slots[i]??(current.slots[i]={current:initial});},
     useMemo(fn:any,deps:any[]){const i=index++,old=current.slots[i];if(!old||!depsEqual(old.deps,deps))current.slots[i]={deps,value:fn()};return current.slots[i].value;},
-    useEffect(fn:any,deps:any[]){const host=current,i=index++,old=host.slots[i];if(!old||!depsEqual(old.deps,deps))effects.push(()=>{old?.cleanup?.();host.slots[i]={deps,cleanup:fn(),effect:fn};});},
+    useEffect(fn:any,deps:any[]){registerEffect(fn,deps);},
+    useLayoutEffect(fn:any,deps:any[]){registerEffect(fn,deps,true);},
     createContext(value:any){return {Provider:'provider',value};},useContext(ctx:any){return ctx.value;},
   };
   react.useCallback=(fn:any,deps:any[])=>react.useMemo(()=>fn,deps);
@@ -43,8 +48,16 @@ export function fixture() {
   }
   function dispose(host:any){for(const slot of host.slots)slot?.cleanup?.();}
   return {load,react,jsx,
-    render(Component:any,props:any={},commit=true){effects=[];seen=new Set();tree=walk({type:Component,props},'root');if(commit){for(const [id,host]of instances)if(!seen.has(id)){dispose(host);instances.delete(id);}const pending=effects;effects=[];pending.forEach(fn=>fn());}return tree;},
+    render(Component:any,props:any={},commit=true){effects=[];seen=new Set();tree=walk({type:Component,props},'root');if(commit){for(const [id,host]of instances)if(!seen.has(id)){dispose(host);instances.delete(id);}const pending=effects;effects=[];pending.filter(fn=>fn.layout).forEach(fn=>fn());pending.filter(fn=>!fn.layout).forEach(fn=>fn());}return tree;},
     replayEffects(){const slots=[...instances.values()].flatMap(host=>host.slots).filter(slot=>typeof slot?.effect==='function');slots.forEach(slot=>slot.cleanup?.());slots.forEach(slot=>{slot.cleanup=slot.effect();});},
+    replayEffectsChildFirst(){
+      // React Strict Mode disconnects all effects, then reconnects layout
+      // before passive effects. Descendant effects reconnect before parents.
+      const slots=[...instances.values()].reverse().flatMap(host=>host.slots).filter(slot=>typeof slot?.effect==='function');
+      slots.forEach(slot=>slot.cleanup?.());
+      slots.filter(slot=>slot.layout).forEach(slot=>{slot.cleanup=slot.effect();});
+      slots.filter(slot=>!slot.layout).forEach(slot=>{slot.cleanup=slot.effect();});
+    },
     dispose(){instances.forEach(dispose);instances.clear();},get tree(){return tree;},
   };
 }

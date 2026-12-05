@@ -144,7 +144,8 @@ class ScoringService:
 
         - Uses global GameResult via ScheduleReadService
         - Everyone-vs-everyone
-        - Waterfall points: N, N-1, ..., 1
+        - Waterfall points: N, N-1, ..., 1 (postseason: played-game owners only)
+        - Postseason ties average occupied places; inactive owners receive zero
         - Applies weekly tiebreakers to break ties in pointDifferential:
             1) weekly head-to-head PD
             2) biggest single-game margin
@@ -165,19 +166,45 @@ class ScoringService:
             raise ScoringRejected(f'No members found for league {league_id}')
         scoring_context = self._create_weekly_rules_context(league_id, week_number, conn) if conn is not None else None
         context_kwargs = {'scoring_context': scoring_context} if scoring_context is not None else {}
+        postseason = bool(week.get('isPostseasonWeek') or week.get('isFinalPeriod'))
         member_scores: List[Dict[str, Any]] = []
+        inactive_scores = []
         for m in members:
             member_id = int(m['id'])
-            pdiff = self.compute_member_point_diff_for_week(league_id=league_id, member_id=member_id, week_number=week_number, **({'conn': conn} if conn is not None else {}), **context_kwargs)
-            member_scores.append({'memberId': member_id, 'teamName': m['teamName'], 'pointDifferential': pdiff})
+            if postseason:
+                games = self._get_weekly_member_games(league_id, member_id, week_number, conn,
+                                                      **context_kwargs)
+                if any(g.get('isCompleted') is None for g in games):
+                    raise ScoringRejected('Cannot award playoff points until game completion is confirmed')
+                played_games = [g for g in games if g.get('isCompleted') is True]
+                pdiff = sum(int(g['memberPointDiff']) for g in played_games)
+                participates = bool(played_games)
+            else:
+                pdiff = self.compute_member_point_diff_for_week(league_id=league_id, member_id=member_id, week_number=week_number, **({'conn': conn} if conn is not None else {}), **context_kwargs)
+                participates = True
+            score = {'memberId': member_id, 'teamName': m['teamName'], 'pointDifferential': pdiff}
+            (member_scores if participates else inactive_scores).append(score)
         member_scores.sort(key=lambda x: (-x['pointDifferential'], int(x['memberId'])))
-        member_scores = self.apply_weekly_tiebreakers(league_id=league_id, week_number=week_number, members=member_scores, **({'conn': conn} if conn is not None else {}), **context_kwargs)
+        if not postseason:
+            member_scores = self.apply_weekly_tiebreakers(league_id=league_id, week_number=week_number, members=member_scores, **({'conn': conn} if conn is not None else {}), **context_kwargs)
         num_members = len(member_scores)
-        for idx, ms in enumerate(member_scores):
-            rank = idx + 1
-            points_awarded = num_members - idx
-            ms['rank'] = rank
-            ms['pointsAwarded'] = points_awarded
+        if postseason:
+            index = 0
+            while index < num_members:
+                end = index + 1
+                while end < num_members and member_scores[end]['pointDifferential'] == member_scores[index]['pointDifferential']:
+                    end += 1
+                # Average the N-to-1 awards occupied by this whole tie group.
+                points = num_members - (index + end - 1) / 2
+                for score in member_scores[index:end]:
+                    score.update(rank=index + 1, pointsAwarded=points)
+                index = end
+            for score in inactive_scores:
+                score.update(rank=num_members + 1, pointsAwarded=0)
+            member_scores.extend(inactive_scores)
+        else:
+            for idx, score in enumerate(member_scores):
+                score.update(rank=idx + 1, pointsAwarded=num_members - idx)
         with (nullcontext(conn) if conn is not None else self.db.begin()) as conn:
             if self.repository.lock_scoring_week(conn, league_id, week_id) is None:
                 raise ScoringRejected('Scoring week no longer exists')

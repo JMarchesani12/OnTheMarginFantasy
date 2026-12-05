@@ -125,3 +125,16 @@ class ScheduleReadServiceTests(unittest.TestCase):
         legacy = ScheduleIngestionService.__new__(ScheduleIngestionService)
         legacy.db = ReadEngine([])
         self.assertIsNone(legacy.get_week_for_league(10,99))
+
+    def test_legacy_playoff_phases_only_score_positive_margins(self):
+        for phase_type in ('PrimaryPlayoffs', 'SegmentPlayoffs'):
+            service, _ = self.service([self.game(rawMemberPointDiff=-8, phaseType=phase_type)])
+            game = service.member_games_for_job(10,11,20)[0]
+            self.assertEqual(game['memberPointDiff'],0)
+            self.assertTrue(game['tournamentAdjustment']['positiveOnly'])
+
+    def test_subdivision_postseason_window_enables_wins_only_without_a_phase(self):
+        service, _ = self.service([self.game(rawMemberPointDiff=-8, isSubdivisionPostseason=True)])
+        game = service.member_games_for_job(10,11,20)[0]
+        self.assertEqual(game['memberPointDiff'],0)
+        self.assertTrue(game['tournamentAdjustment']['positiveOnly'])

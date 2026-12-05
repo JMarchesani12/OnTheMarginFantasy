@@ -122,14 +122,18 @@ export default function LeagueScoreboardBrowser({ league }: { league: League }) 
               <span>{game.isCompleted ? "Final" : game.timeTBD ? "Time TBD" : new Date(game.date).toLocaleTimeString(undefined, { timeZone: current?.data?.timezone ?? timezone, hour: "numeric", minute: "2-digit" })}</span>
               <span>{game.broadcast}</span>
             </div>
-            {(["away", "home"] as const).map(side => <div className="league-browser__team" key={side}>
+            {(["away", "home"] as const).map(side => {
+              const winner = game.isCompleted === true && game[`${side}Score`] > game[`${side === "home" ? "away" : "home"}Score`];
+              return <div className={`league-browser__team${winner ? " league-browser__team--winner" : ""}`} key={side}>
               <div className="league-browser__team-main">
                 <button type="button" className="league-browser__team-name" disabled={game[`${side}TeamId`] == null} onClick={() => openTeam(game[`${side}TeamId`], game[`${side}TeamName`], game[`${side}OwnerTeamName`], game[`${side}OwnerDisplayName`])}>{game[`${side}TeamName`]}</button>
+                {winner && <span className="league-browser__winner">Winner</span>}
                 <span className="league-browser__conference">{side === "home" ? "Home" : "Away"}{game[`${side}ConferenceName`] ? ` · ${game[`${side}ConferenceName`]}` : ""}</span>
                 <span className={`league-browser__owner${game[`${side}OwnerMemberId`] === league.memberId ? " league-browser__owner--you" : ""}`}>{ownerLabel(game, side)}</span>
               </div>
               <strong className="league-browser__score">{game.isCompleted || game.homeScore !== 0 || game.awayScore !== 0 ? game[`${side}Score`] : "—"}</strong>
-            </div>)}
+            </div>;
+            })}
           </article>)}
         </div>
       </>}

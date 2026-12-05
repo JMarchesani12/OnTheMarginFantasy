@@ -45,3 +45,16 @@ test("colored matchup explanations describe upcoming scoring and actual results"
   assert.match(getMatchupHoverExplanation("purple")!, /own both teams/);
   assert.equal(getMatchupHoverExplanation("neutral"), null);
 });
+
+test("playoff matchups use blue and explain wins-only scoring without negative loss claims", async () => {
+  const { getMatchupHoverExplanation } = await import("../src/utils/scheduleTierDisplay.ts");
+  const tournament = { positiveOnly: true, multiplier: 2, scoringMargin: 0 };
+  const loss = { applied: true, tone: "red" as const, tierGap: 2, minimumTierGap: 2, explanation: "Lost by 8 → -16 points." };
+  assert.equal(getOpponentTierDisplayTone(loss, 1, 3, false, false, tournament), "blue");
+  const explanation = getMatchupHoverExplanation("blue", loss, tournament)!;
+  assert.match(explanation, /Wins earn points; losses don’t subtract points/);
+  assert.match(explanation, /2×/);
+  assert.match(explanation, /0 points/);
+  assert.doesNotMatch(explanation, /-16|losing margins are doubled/i);
+  assert.equal(getOpponentTierDisplayTone(loss, 1, 3, false, true, tournament), "purple");
+});

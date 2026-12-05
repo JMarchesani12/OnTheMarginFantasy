@@ -5,6 +5,7 @@ The main [isolated unit runner](../run_isolated.py) remains the default. These o
 ```sh
 python3 api/tests/integration/gunicorn_listener.py
 python3 api/tests/integration/maintenance_jobs.py
+python3 api/tests/integration/playoff_weekly_scoring.py
 python3 api/tests/integration/browser_privileges.py
 ```
 
@@ -19,3 +20,5 @@ Results are written to a unique temporary directory outside the checkout and the
 Known harness limits: assertions require ordinary Python; cleanup-path errors may prevent a result file or later cleanup, so inspect owned resources after an interrupted/failed run. Gunicorn's forced failure cleanup also needs inspection if the master crashes while children survive. Normal successful runs verify cleanup. These scripts do not establish hosted provider parity or authorize production operations.
 
 The maintenance suite also applies the prepared bonus migration and exercises actual conference snapshot collection/replay, manager conference and national playoff awards, browser-role denial, and frozen completed totals. Its synthetic FBS bracket contains all 11 games, including bye entrants; a final alone does not establish coverage.
+
+- Playoff weekly scoring: prepared numeric migration and actual PostgreSQL scoring/ownership SQL; fractional shared places, numeric API JSON, replay, empty playoff weeks, missing start dates, and rejection of unknown completion statuses. Uses the same cached PostgreSQL image and disposable local Docker policy as maintenance.

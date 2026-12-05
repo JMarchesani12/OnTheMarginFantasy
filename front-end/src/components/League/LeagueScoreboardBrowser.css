@@ -44,3 +44,13 @@
 }
 
 .league-browser__date-actions { display: flex; gap: .5rem; }
+
+.league-browser__winner {
+  color: #6AFFBE;
+  border: 1px solid #34745B;
+  border-radius: 999px;
+  padding: .1rem .45rem;
+  font-size: .65rem;
+  font-weight: 750;
+}
+.league-browser__team--winner .league-browser__score { color: #6AFFBE; }
