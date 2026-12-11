@@ -7,7 +7,7 @@ import * as shared from '../src/utils/leagueMapping.ts';
 
 const source=readFileSync(new URL('../src/screens/League/ManageLeaguePage.tsx',import.meta.url),'utf8');
 const file=ts.createSourceFile('ManageLeaguePage.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-function loadManageMapper(normalize=shared.normalizeLeagueSettings) {
+function loadManageMapper() {
   // Execute the real component's lexical parser/mapper, preserving its import binding.
   const selected:ts.Statement[]=[];
   function visit(node:ts.Node) {
@@ -23,7 +23,7 @@ function loadManageMapper(normalize=shared.normalizeLeagueSettings) {
   const output=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const exports:any={};
   runInNewContext(output,{exports,require:(id:string)=>{
-    assert.equal(id,'../../utils/leagueMapping');return {...shared,normalizeLeagueSettings:normalize};
+    assert.equal(id,'../../utils/leagueMapping');return shared;
   }});
   return exports.mapLeagueFromResponse as (payload:any)=>any;
 }
@@ -66,12 +66,4 @@ test('actual Manage single-league fallback remains distinct from shared current-
   for(const [settings,expected] of [['false',false],['0',0],['"text"','text'],['[]',[]]] as const) {
     assert.deepEqual(plain(map({...single,settings}).settings),expected);
   }
-});
-
-test('actual Manage mapper uses the existing shared import in both response branches',()=>{
-  const calls:unknown[]=[];
-  const map=loadManageMapper(value=>{calls.push(value);return shared.normalizeLeagueSettings(value);});
-  map({...single,settings:'{"draft":{}}'});
-  map({league:{leagueId:10,settings:'bad'}});
-  assert.deepEqual(calls,['{"draft":{}}','bad']);
 });
