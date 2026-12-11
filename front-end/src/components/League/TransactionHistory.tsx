@@ -1,3 +1,4 @@
+import SearchableSelect from "../SearchableSelect";
 import { useCallback, useEffect, useState } from "react";
 import { getTransactionHistory } from "../../api/transaction";
 import { READ_ERROR, safeErrorMessage } from "../../api/safeError";
@@ -83,12 +84,11 @@ export default function TransactionHistory({ leagueId, memberId, isCurrent }: Pr
         {[["all", "All"], ["trade", "Trades"], ["addDrop", "Add/Drop"]].map(([value, label]) =>
           <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
       </div>
-      <label className="transaction-history__conference">Conference
-        <select aria-label="Conference" value={conference} onChange={event => setConference(event.target.value)}>
-          <option value="">All conferences</option>
-          {conferences.map(name => <option key={name} value={name}>{name}</option>)}
-        </select>
-      </label>
+      <div className="transaction-history__conference">
+        <label htmlFor="history-conference">Conference</label>
+        <SearchableSelect id="history-conference" value={conference} onChange={setConference}
+          options={[{ value: "", label: "All conferences" }, ...conferences.map(name => ({ value: name, label: name }))]} />
+      </div>
       <button className="transaction-history__refresh" type="button" onClick={load} disabled={loading} aria-label="Refresh transaction history">Refresh</button>
     </div>
     <div aria-live="polite">

@@ -63,8 +63,12 @@ test('conference filter matches either side of a trade and combines with transac
  const props={leagueId:10,isCurrent:()=>true};
  const tx=(id:number,type:string,from:string,to:string)=>({id,type,status:'COMPLETED',weekNumber:id,createdAt:'2026-12-01',memberFromId:11,memberToId:12,fromTeams:[{id:1,displayName:`From ${id}`,conferenceName:from}],toTeams:[{id:2,displayName:`To ${id}`,conferenceName:to}]});
  h.render(Panel,props);request.resolve([tx(1,'TRADE','SEC','Big Ten'),tx(2,'FREE_AGENT','ACC','ACC'),tx(3,'FREE_AGENT','Big Ten','Big Ten')]);await settle();h.render(Panel,props);
- const select=nodes(h.tree).find(n=>n.type==='select'&&n.props['aria-label']==='Conference');assert.ok(select);
- select.props.onChange({target:{value:'Big Ten'}});h.render(Panel,props);assert.ok(text(h.tree).includes('From 1'));assert.ok(text(h.tree).includes('From 3'));assert.ok(!text(h.tree).includes('From 2'));
+ const input=()=>nodes(h.tree).find(n=>n.props?.role==='combobox');
+ assert.ok(input());input().props.onFocus();input().props.onChange({target:{value:'big'}});h.render(Panel,props);
+ assert.deepEqual(nodes(h.tree).filter(n=>n.props?.role==='option').map(text),['Big Ten']);
+ input().props.onKeyDown({key:'Enter',preventDefault(){}});h.render(Panel,props);assert.ok(text(h.tree).includes('From 1'));assert.ok(text(h.tree).includes('From 3'));assert.ok(!text(h.tree).includes('From 2'));
  nodes(h.tree).find(n=>n.type==='button'&&text(n)==='Trades').props.onClick();h.render(Panel,props);assert.deepEqual(nodes(h.tree).filter(n=>n.type==='h2').map(text),['Week 1']);
- nodes(h.tree).find(n=>n.type==='select').props.onChange({target:{value:'ACC'}});h.render(Panel,props);assert.ok(text(h.tree).includes('No transactions match'));h.dispose();
+ input().props.onFocus();input().props.onChange({target:{value:'ACC'}});h.render(Panel,props);
+ nodes(h.tree).find(n=>n.props?.role==='option'&&text(n)==='ACC').props.onClick();h.render(Panel,props);assert.ok(text(h.tree).includes('No transactions match'));
+ input().props.onFocus();h.render(Panel,props);nodes(h.tree).find(n=>n.props?.role==='option'&&text(n)==='All conferences').props.onClick();h.render(Panel,props);assert.ok(text(h.tree).includes('From 1'));h.dispose();
 });
