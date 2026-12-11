@@ -33,6 +33,7 @@ export type TradeResponse = {
 }
 
 type Team = {
+    conferenceName?: string | null;
     displayName: string;
     id: number
 }

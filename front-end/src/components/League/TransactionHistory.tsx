@@ -10,12 +10,13 @@ const isAddDrop = (type: string) => ["FREE_AGENT", "ADD_DROP", "ADD_DROP_REQUEST
 const statusLabel = (status: string) => status === "PENDING_APPLY" ? "Awaiting application" :
   status.toLowerCase().replace(/_/g, " ").replace(/^\w/, c => c.toUpperCase());
 const teamNames = (teams: PendingTransaction["fromTeams"], ids?: number[] | null) =>
-  teams?.length ? teams.map(team => team.displayName).join(", ") : ids?.map(id => `Team #${id}`).join(", ") ?? "";
+  teams?.length ? teams.map(team => team.conferenceName ? `${team.displayName} (${team.conferenceName})` : team.displayName).join(", ") : ids?.map(id => `Team #${id}`).join(", ") ?? "";
 
 export default function TransactionHistory({ leagueId, memberId, isCurrent }: Props) {
   const scope = useRequestScope(isCurrent);
   const [transactions, setTransactions] = useState<PendingTransaction[]>([]);
   const [filter, setFilter] = useState("all");
+  const [conference, setConference] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -33,8 +34,11 @@ export default function TransactionHistory({ leagueId, memberId, isCurrent }: Pr
     }
   }, [leagueId, scope]);
   useEffect(() => { void load(); return () => scope.cancel("history"); }, [load, scope]);
-  const visible = transactions.filter(tx =>
-    (memberId == null || tx.memberFromId === memberId || tx.memberToId === memberId) &&
+  const scopedTransactions = transactions.filter(tx => memberId == null || tx.memberFromId === memberId || tx.memberToId === memberId);
+  const conferences = [...new Set(scopedTransactions.flatMap(tx => [...(tx.fromTeams ?? []), ...(tx.toTeams ?? [])]
+    .flatMap(team => team.conferenceName ? [team.conferenceName] : [])))].sort((a, b) => a.localeCompare(b));
+  const visible = scopedTransactions.filter(tx =>
+    (!conference || [...(tx.fromTeams ?? []), ...(tx.toTeams ?? [])].some(team => team.conferenceName === conference)) &&
     (filter === "all" || (filter === "trade" ? tx.type === "TRADE" : isAddDrop(tx.type)))
   ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime() || b.id - a.id);
   const memberName = (id: number | null, name?: string | null) => name ?? (id == null ? "Unassigned" : `Member #${id}`);
@@ -79,6 +83,12 @@ export default function TransactionHistory({ leagueId, memberId, isCurrent }: Pr
         {[["all", "All"], ["trade", "Trades"], ["addDrop", "Add/Drop"]].map(([value, label]) =>
           <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
       </div>
+      <label className="transaction-history__conference">Conference
+        <select aria-label="Conference" value={conference} onChange={event => setConference(event.target.value)}>
+          <option value="">All conferences</option>
+          {conferences.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
       <button className="transaction-history__refresh" type="button" onClick={load} disabled={loading} aria-label="Refresh transaction history">Refresh</button>
     </div>
     <div aria-live="polite">

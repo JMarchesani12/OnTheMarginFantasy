@@ -41,3 +41,9 @@
 @media (max-width: 640px) {
   .transaction-history__toolbar { flex-wrap: wrap; }
 }
+.transaction-history__conference { display: flex; align-items: center; gap: .6rem; margin-left: auto; color: #8EA0D6; font-size: .8rem; }
+.transaction-history__conference select { min-width: 0; max-width: 220px; border: 1px solid #243055; border-radius: .4rem; background: #0B0E1A; color: #F4F7FF; padding: .5rem; font: inherit; }
+.transaction-history__conference select:focus-visible { outline: 2px solid #22D3EE; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .transaction-history__conference { order: 1; flex-basis: 100%; margin-left: 0; }
+}

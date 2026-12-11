@@ -54,7 +54,7 @@ class TransactionReadServiceTests(unittest.TestCase):
     def test_read_uses_one_connection_preserves_projection_and_commissioner_policy(self):
         rows = self.service.list_transactions(UserActor(2, 'bob'), 10, 'PENDING_APPLY')
         self.assertEqual([r['id'] for r in rows], [3, 2])
-        self.assertEqual(rows[0]['fromTeams'], [{'id': 102, 'displayName': 'Bravo'}])
+        self.assertEqual(rows[0]['fromTeams'], [{'id': 102, 'displayName': 'Bravo', 'conferenceName': 'SEC'}])
         self.assertEqual(self.engine.connects, 1)
         self.assertEqual(self.engine.begins, 0)
         self.assertEqual(self.service.list_transactions(UserActor(1, 'alice'), 30), [])

@@ -16,16 +16,17 @@ import test_free_agency_authorization as fixture
 class TransactionReadDatabase(fixture.TransactionDatabase):
     def execute(self, statement, params=None):
         sql=str(statement)
-        for column,alias in (('fromTeamIds','ft'),('toTeamIds','tt')):
-            if 'LEFT JOIN LATERAL (' in sql:
-                field='fromTeams' if column=='fromTeamIds' else 'toTeams'
-                sql=sql.replace(f'{alias}."{field}"',f'''(
-                    SELECT json_group_array(json_object('id', ordered.id,'displayName',ordered."displayName"))
-                    FROM (SELECT st.id,st."displayName" FROM json_each(t."{column}") ids
-                          JOIN "SportTeam" st ON st.id=CAST(ids.value AS INTEGER)
-                          ORDER BY st."displayName") ordered
-                ) AS "{field}"''')
-                sql=re.sub(r'LEFT JOIN LATERAL \(.*?\) '+alias+r' ON TRUE','',sql,count=1,flags=re.S)
+        # Adapt only PostgreSQL aggregation/array syntax; preserve the actual
+        # projection and conference joins so seasonal labels execute in SQLite.
+        pattern = r'LEFT JOIN LATERAL \(\s*SELECT jsonb_agg\(\s*jsonb_build_object\((.*?)\)\s*ORDER BY school.name\s*\) AS "(fromTeams|toTeams)"\s*(FROM.*?)\n\s*\) (ft|tt) ON TRUE'
+        for match in list(re.finditer(pattern, sql, flags=re.S)):
+            projection, field, source, alias = match.groups()
+            scalar = f'(SELECT json_group_array(json_object({projection})) {source}) AS "{field}"'
+            sql = sql.replace(f'{alias}."{field}"', scalar).replace(match.group(0), '')
+        sql = re.sub(r'jsonb_array_elements_text\(t\."(fromTeamIds|toTeamIds)"\) AS (f|tt)\(team_id\)',
+                     lambda m: f'json_each(t."{m[1]}") AS {m[2]}', sql)
+        sql = sql.replace('LEFT JOIN LATERAL json_each', 'LEFT JOIN json_each')
+        sql = sql.replace('(f.team_id)::int', 'CAST(f.value AS INTEGER)').replace('(tt.team_id)::int', 'CAST(tt.value AS INTEGER)')
         for column,alias in (('fromTeamIds','f'),('toTeamIds','tt')):
             sql=sql.replace(f'LEFT JOIN LATERAL jsonb_array_elements_text(t."{column}") AS {alias}(team_id)',
                             f'LEFT JOIN json_each(t."{column}") {alias}')
@@ -62,6 +63,16 @@ class TransactionReadAuthorizationTests(unittest.TestCase):
             UPDATE LeagueMember SET teamName='Bob' WHERE userId=2;
             INSERT INTO "User" (id,uuid,displayName) VALUES (3,'voter','Voter'),(4,'nonmember','Nonmember');
             INSERT INTO LeagueMember VALUES (13,10,3,'Voter');
+            CREATE TABLE School (id INTEGER PRIMARY KEY, name TEXT);
+            INSERT INTO School VALUES (101,'Alpha'),(102,'Bravo'),(103,'Charlie');
+            ALTER TABLE SportTeam ADD COLUMN schoolId INTEGER;
+            UPDATE SportTeam SET schoolId=id;
+            CREATE TABLE Conference (id INTEGER PRIMARY KEY, name TEXT);
+            INSERT INTO Conference VALUES (1,'SEC'),(2,'Big Ten');
+            ALTER TABLE SportConference ADD COLUMN conferenceId INTEGER;
+            UPDATE SportConference SET conferenceId=1;
+            INSERT INTO SportConference VALUES (501,3,1,2);
+            INSERT INTO ConferenceMembership VALUES (101,501,1,2026);
             ALTER TABLE SportTeam ADD COLUMN displayName TEXT;
             UPDATE SportTeam SET displayName=CASE id WHEN 101 THEN 'Alpha' WHEN 102 THEN 'Bravo' ELSE 'Charlie' END;
             CREATE TABLE TransactionVote (transactionId INTEGER,leagueMemberId INTEGER,veto BOOLEAN);
@@ -81,6 +92,18 @@ class TransactionReadAuthorizationTests(unittest.TestCase):
 
     def pending(self,league=10,subject=fixture.ALICE,query=''):
         return self.client.get(f'/api/league/{league}/transaction/pending{query}',headers=self.headers(subject))
+
+    def test_history_conferences_follow_seasonal_membership_and_allow_missing_mapping(self):
+        response = self.client.get('/api/league/10/transactions/history', headers=self.headers(fixture.ALICE))
+        self.assertEqual(response.status_code, 200)
+        trade = next(row for row in response.json if row['id'] == 1)
+        self.assertEqual(trade['fromTeams'][0]['conferenceName'], 'Big Ten')
+        self.assertEqual(trade['toTeams'][0]['conferenceName'], 'SEC')
+        self.db.connection.execute('DELETE FROM ConferenceMembership WHERE sportTeamId=101')
+        response = self.client.get('/api/league/10/transactions/history', headers=self.headers(fixture.ALICE))
+        trade = next(row for row in response.json if row['id'] == 1)
+        self.assertEqual(trade['fromTeams'][0]['displayName'], 'Alpha')
+        self.assertIsNone(trade['fromTeams'][0]['conferenceName'])
 
     def test_history_includes_all_statuses_and_preserves_league_authorization(self):
         response = self.client.get('/api/league/10/transactions/history', headers=self.headers(fixture.ALICE))
@@ -127,7 +150,7 @@ class TransactionReadAuthorizationTests(unittest.TestCase):
             self.assertTrue(all(row['leagueId']==10 for row in response.json))
             self.assertEqual(set(response.json[0]),{'id','leagueId','weekId','weekNumber','type','status',
                 'memberFromId','memberToId','memberFromDisplayName','memberToDisplayName','fromTeams','toTeams','createdAt'})
-            self.assertEqual(response.json[0]['fromTeams'],[{'id':102,'displayName':'Bravo'}])
+            self.assertEqual(response.json[0]['fromTeams'],[{'id':102,'displayName':'Bravo','conferenceName':'SEC'}])
         self.assertEqual([row['id'] for row in self.pending(query='?status=PROPOSED').json],[1])
         self.assertEqual(self.pending(30).status_code,200)  # commissioner without membership
         self.assertEqual(self.pending(30).json,[])

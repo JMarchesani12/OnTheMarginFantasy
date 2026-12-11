@@ -48,3 +48,23 @@ test('week grouping always orders weeks descending, keeps moves newest first, an
  assert.deepEqual(nodes(h.tree).filter(n=>n.type==='h2').map(text),['Week 3']);
  h.dispose();
 });
+test('history labels each school with its conference and handles missing conference names', async () => {
+ const h=fixture(), request=deferred();
+ const Panel=h.load('src/components/League/TransactionHistory.tsx',{'../../api/transaction':{getTransactionHistory:()=>request.promise}}).default;
+ const props={leagueId:10,isCurrent:()=>true};
+ h.render(Panel,props);request.resolve([{id:1,type:'TRADE',status:'COMPLETED',weekNumber:1,createdAt:'2026-12-01',memberFromId:11,memberToId:12,
+ fromTeams:[{id:1,displayName:'Alpha',conferenceName:'SEC'},{id:2,displayName:'Bravo',conferenceName:'Big Ten'}],toTeams:[{id:3,displayName:'Charlie',conferenceName:null}]}]);
+ await settle();h.render(Panel,props);
+ assert.ok(text(h.tree).includes('Alpha (SEC)'));assert.ok(text(h.tree).includes('Bravo (Big Ten)'));assert.ok(text(h.tree).includes('Charlie'));assert.ok(!text(h.tree).includes('(null)'));h.dispose();
+});
+test('conference filter matches either side of a trade and combines with transaction type', async () => {
+ const h=fixture(), request=deferred();
+ const Panel=h.load('src/components/League/TransactionHistory.tsx',{'../../api/transaction':{getTransactionHistory:()=>request.promise}}).default;
+ const props={leagueId:10,isCurrent:()=>true};
+ const tx=(id:number,type:string,from:string,to:string)=>({id,type,status:'COMPLETED',weekNumber:id,createdAt:'2026-12-01',memberFromId:11,memberToId:12,fromTeams:[{id:1,displayName:`From ${id}`,conferenceName:from}],toTeams:[{id:2,displayName:`To ${id}`,conferenceName:to}]});
+ h.render(Panel,props);request.resolve([tx(1,'TRADE','SEC','Big Ten'),tx(2,'FREE_AGENT','ACC','ACC'),tx(3,'FREE_AGENT','Big Ten','Big Ten')]);await settle();h.render(Panel,props);
+ const select=nodes(h.tree).find(n=>n.type==='select'&&n.props['aria-label']==='Conference');assert.ok(select);
+ select.props.onChange({target:{value:'Big Ten'}});h.render(Panel,props);assert.ok(text(h.tree).includes('From 1'));assert.ok(text(h.tree).includes('From 3'));assert.ok(!text(h.tree).includes('From 2'));
+ nodes(h.tree).find(n=>n.type==='button'&&text(n)==='Trades').props.onClick();h.render(Panel,props);assert.deepEqual(nodes(h.tree).filter(n=>n.type==='h2').map(text),['Week 1']);
+ nodes(h.tree).find(n=>n.type==='select').props.onChange({target:{value:'ACC'}});h.render(Panel,props);assert.ok(text(h.tree).includes('No transactions match'));h.dispose();
+});
