@@ -1,0 +1,43 @@
+.transaction-history { color: #F4F7FF; }
+.transaction-history__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 1.25rem; }
+.transaction-history__filters { display: flex; gap: .25rem; padding: .25rem; background: #0B0E1A; border: 1px solid #243055; border-radius: .6rem; }
+.transaction-history__filters button, .transaction-history__refresh { border: 0; border-radius: .4rem; background: transparent; color: #B7C2E6; padding: .5rem .85rem; font: inherit; font-size: .85rem; cursor: pointer; }
+.transaction-history__filters button[aria-pressed="true"] { color: #F4F7FF; background: #243055; }
+.transaction-history button:hover { color: #22D3EE; }
+.transaction-history button:focus-visible { outline: 2px solid #22D3EE; outline-offset: 3px; }
+.transaction-history__refresh:disabled { opacity: .5; cursor: wait; }
+.transaction-history__list { list-style: none; margin: 0; padding: 0; border-top: 1px solid #243055; }
+.transaction-history__row { display: grid; grid-template-columns: 125px minmax(0, 1fr) auto; gap: 1.5rem; align-items: start; padding: 1.25rem 0; border-bottom: 1px solid #243055; }
+.transaction-history__date { display: grid; gap: .35rem; font-size: .8rem; color: #8EA0D6; line-height: 1.5; }
+.transaction-history__date span:first-child { color: #B7C2E6; }
+.transaction-history__heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .65rem; margin-bottom: .5rem; font-size: .95rem; overflow-wrap: anywhere; }
+.transaction-history__type { color: #8EA0D6; font-size: .75rem; }
+.transaction-history__changes { display: grid; gap: .35rem; }
+.transaction-history__changes p { margin: 0; font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
+.transaction-history__changes p > span { color: #8EA0D6; margin-right: .4rem; }
+.transaction-history__changes p > .transaction-history__add { color: #75DDB2; }
+.transaction-history__changes p > .transaction-history__drop { color: #F2A5B5; }
+.transaction-history__status { color: #8EA0D6; font-size: .75rem; line-height: 1.8; }
+.transaction-history__status--completed { color: #75DDB2; }
+.transaction-history__message { padding: 2rem 0; color: #B7C2E6; font-size: .9rem; }
+.transaction-history-page { max-width: 1000px; margin: 0 auto; padding: 2rem; color: #F4F7FF; }
+.transaction-history-page__header { margin: 2rem 0; }
+.transaction-history-page__header h1 { margin: .4rem 0; font-size: clamp(1.6rem, 4vw, 2rem); }
+.transaction-history-page__header p { margin: .5rem 0; color: #8EA0D6; font-size: .9rem; }
+.transaction-history-page__scope { display: flex; gap: 1.5rem; margin-top: 1.5rem; }
+.transaction-history-page__scope a { color: #8EA0D6; text-decoration: none; padding: .5rem 0; border-bottom: 2px solid transparent; }
+.transaction-history-page__scope a[aria-current="page"] { color: #22D3EE; border-color: #22D3EE; }
+@media (max-width: 640px) {
+  .transaction-history-page { padding: 1.25rem; }
+  .transaction-history__row { grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; }
+  .transaction-history__date { grid-column: 1 / -1; display: flex; gap: .75rem; }
+  .transaction-history__status { max-width: 100px; text-align: right; }
+  .transaction-history__filters button { padding: .5rem .65rem; }
+}
+.transaction-history__week + .transaction-history__week { margin-top: 1.75rem; }
+.transaction-history__week-header { display: flex; align-items: baseline; gap: .75rem; padding: .6rem 0; }
+.transaction-history__week-header h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.transaction-history__week-header > span { color: #8EA0D6; font-size: .75rem; }
+@media (max-width: 640px) {
+  .transaction-history__toolbar { flex-wrap: wrap; }
+}

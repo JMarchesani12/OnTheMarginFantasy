@@ -104,3 +104,9 @@ test('Detail header uses season awards even when no weekly score rows exist',asy
  h.requests.find(r=>r.kind==='season').resolve({leagueId:10,members:[{memberId:11,teamName:'Me',weeklyPoints:0,bonusPoints:1.5,totalPoints:1.5}]});await h.flush();
  assert.match(h.text(),/Season Points1\.5/);h.dispose();
 });
+test('overview history buttons open the dedicated page without fetching inline history',async()=>{
+ const h=setup('Detail');await h.ready();
+ h.button('Your team history').props.onClick();assert.ok(h.calls.some((c:any)=>c[0]==='navigate'&&c[1]==='/leagues/10/transactions?scope=team'));
+ h.button('Transaction history').props.onClick();assert.ok(h.calls.some((c:any)=>c[0]==='navigate'&&c[1]==='/leagues/10/transactions?scope=league'));
+ assert.ok(!h.requests.some((r:any)=>r.kind==='pending'||r.kind==='history'));h.dispose();
+});

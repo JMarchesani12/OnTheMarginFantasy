@@ -220,11 +220,15 @@ class TransactionEndpoints:
         # Approved internal-only operation; trusted callers use the service.
         return jsonify({'error': 'http_trade_application_disabled'}), 410
 
+    # GET /api/league/<int:league_id>/transactions/history
+    def get_transaction_history(self, league_id: int):
+        return self.get_transactions_for_league(league_id, history=True)
+
     # GET /api/league/<int:league_id>/transaction/pending
-    def get_transactions_for_league(self, league_id: int):
+    def get_transactions_for_league(self, league_id: int, history=False):
         try:
             principal = resolve_authenticated_principal(self.db_engine)
-            status = request.args.get("status") or TransactionWorkflowService.STATUS_PENDING
+            status = request.args.get("status") or (None if history else TransactionWorkflowService.STATUS_PENDING)
             result = self.transaction_service.list_transactions(
                 UserActor(principal.user_id, principal.subject),
                 league_id=int(league_id),

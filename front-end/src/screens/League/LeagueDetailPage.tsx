@@ -689,6 +689,10 @@ const LeagueDetailView = ({ initialLeague, currentUserId, isMember, isCurrent }:
                   Manage Roster
                 </button>
               )}
+              {isMember && <button className="league-detail__conference-btn" type="button"
+                onClick={() => navigate(`/leagues/${league.leagueId}/transactions?scope=team`)}>
+                Your team history
+              </button>}
               <button
                 className="league-detail__conference-btn"
                 type="button"
@@ -807,9 +811,11 @@ const LeagueDetailView = ({ initialLeague, currentUserId, isMember, isCurrent }:
             </div>
           </div>
         )}
-      {isDraftCompleted && <section className="league-detail__card league-detail__tools-card">
+      <section className="league-detail__card league-detail__tools-card">
         <h2>League history</h2>
         <div className="league-detail__primary-actions">
+          <button className="league-detail__conference-btn" type="button"
+            onClick={() => navigate(`/leagues/${league.leagueId}/transactions?scope=league`)}>Transaction history</button>
           {isDraftCompleted && (
             <button
               className="league-detail__conference-btn"
@@ -820,7 +826,7 @@ const LeagueDetailView = ({ initialLeague, currentUserId, isMember, isCurrent }:
             </button>
           )}
         </div>
-      </section>}
+      </section>
 
       </div>
       </div>

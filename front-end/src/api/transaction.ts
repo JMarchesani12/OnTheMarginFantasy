@@ -162,3 +162,8 @@ export async function getPendingTradesAndAddDrop(
   const data = (await safeJson(res, READ_ERROR)) as PendingTransactionsResponse;
   return data;
 }
+
+export async function getTransactionHistory(leagueId: number, signal?: AbortSignal): Promise<PendingTransactionsResponse> {
+  const res = await safeResponse(apiFetch(`${API_BASE_URL}/api/league/${leagueId}/transactions/history`, { signal }), READ_ERROR);
+  return await safeJson(res, READ_ERROR) as PendingTransactionsResponse;
+}

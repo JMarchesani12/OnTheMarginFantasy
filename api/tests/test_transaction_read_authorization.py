@@ -82,6 +82,15 @@ class TransactionReadAuthorizationTests(unittest.TestCase):
     def pending(self,league=10,subject=fixture.ALICE,query=''):
         return self.client.get(f'/api/league/{league}/transaction/pending{query}',headers=self.headers(subject))
 
+    def test_history_includes_all_statuses_and_preserves_league_authorization(self):
+        response = self.client.get('/api/league/10/transactions/history', headers=self.headers(fixture.ALICE))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row['id'] for row in response.json], [4, 3, 2, 1])
+        for league, subject in ((10, 'nonmember'), (20, fixture.ALICE)):
+            response = self.client.get(f'/api/league/{league}/transactions/history', headers=self.headers(subject))
+            self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.get('/api/league/10/transactions/history').status_code, 401)
+
     def test_open_reads_preserve_personalization_others_votes_and_fields(self):
         response=self.open(member='11')
         self.assertEqual(response.status_code,200)

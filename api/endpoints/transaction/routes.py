@@ -55,3 +55,9 @@ def setup_routes(app, engine):
         view_func=transactionEndpoints.get_transactions_for_league,
         methods=["GET"],
     )
+
+    app.add_url_rule(
+        "/api/league/<int:league_id>/transactions/history",
+        view_func=transactionEndpoints.get_transaction_history,
+        methods=["GET"],
+    )
